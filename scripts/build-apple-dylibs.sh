@@ -33,5 +33,33 @@ for os in ios tvos; do
     rm -f "$output/$dylib.zip"
     zip -q -X "$output/$dylib.zip" "$dylib"
 done
+# Use the simulator SDK and target triple for each architecture. Keep the
+# installed dylib basename so the RetroArch framework identifier stays stable.
+for os in ios tvos; do
+    case "$os" in
+        ios) sdk=iphonesimulator; macho=IOSSIMULATOR ;;
+        tvos) sdk=appletvsimulator; macho=TVOSSIMULATOR ;;
+    esac
+    sysroot="$(xcrun --sdk "$sdk" --show-sdk-path)"
+    for arch in arm64 x86_64; do
+        build=(make platform=osx CROSS_COMPILE=1
+            LIBRETRO_APPLE_PLATFORM="$arch-apple-${os}17.0-simulator"
+            LIBRETRO_APPLE_ISYSROOT="$sysroot"
+            GIT_VERSION="${source_commit:0:7}")
+        "${build[@]}" clean
+        "${build[@]}" -j"$(sysctl -n hw.ncpu)"
+        mv fmsx_libretro.dylib "fmsx-$os-$arch.dylib"
+    done
+    dylib="fmsx_libretro_$os.dylib"
+    xcrun lipo -create "fmsx-$os-arm64.dylib" "fmsx-$os-x86_64.dylib" -output "$dylib"
+    for arch in arm64 x86_64; do
+        xcrun vtool -arch "$arch" -show-build "$dylib" | grep -E "platform[[:space:]]+$macho$"
+        xcrun nm -arch "$arch" -gU "$dylib" | awk '{print $NF}' > exports
+        grep -Fxq _retro_api_version exports
+        grep -Fxq _retro_load_game exports
+        grep -Fxq _retro_run exports
+    done
+    zip -q -X "$output/simulator-$dylib.zip" "$dylib"
+done
 cp LICENSE "$output/"
-(cd "$output" && shasum -a 256 fmsx_libretro_{ios,tvos}.dylib.zip SOURCE_COMMIT LICENSE > SHA256SUMS)
+(cd "$output" && shasum -a 256 *fmsx_libretro_*.dylib.zip SOURCE_COMMIT LICENSE > SHA256SUMS)

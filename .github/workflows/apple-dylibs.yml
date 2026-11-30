@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/apple-dylibs.yml
       - scripts/build-apple-dylibs.sh
+      - scripts/publish-apple-release.sh
   push:
     tags: ['apple-*']
 
@@ -31,12 +32,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: fmsx-libretro-dylibs
-      - run: |
-          sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes fmsx_libretro_ios.dylib.zip fmsx_libretro_tvos.dylib.zip SOURCE_COMMIT LICENSE SHA256SUMS
+          path: dist
+      - run: scripts/publish-apple-release.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" dist fmsx_libretro_ios.dylib.zip fmsx_libretro_tvos.dylib.zip simulator-fmsx_libretro_ios.dylib.zip simulator-fmsx_libretro_tvos.dylib.zip LICENSE
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
