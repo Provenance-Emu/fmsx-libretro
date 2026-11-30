@@ -8,7 +8,8 @@ source_ref="${2:-HEAD}"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 git archive "$source_ref" | tar -xf - -C "$staging"
-git rev-parse "$source_ref^{commit}" > "$output/SOURCE_COMMIT"
+source_commit="$(git rev-parse "$source_ref^{commit}")"
+printf '%s\n' "$source_commit" > "$output/SOURCE_COMMIT"
 cd "$staging"
 
 for os in ios tvos; do
@@ -16,7 +17,9 @@ for os in ios tvos; do
         ios) minimum=-miphoneos-version-min=17.0 ;;
         tvos) minimum=-mappletvos-version-min=17.0 ;;
     esac
-    make -j"$(sysctl -n hw.ncpu)" platform="$os-arm64" PLATFORM_DEFINES="$minimum" LDFLAGS="$minimum"
+    build=(make platform="$os-arm64" PLATFORM_DEFINES="$minimum" LDFLAGS="$minimum" GIT_VERSION="${source_commit:0:7}")
+    "${build[@]}" clean
+    "${build[@]}" -j"$(sysctl -n hw.ncpu)"
     dylib="fmsx_libretro_$os.dylib"
     test "$(xcrun lipo -archs "$dylib")" = arm64
     xcrun vtool -show-build "$dylib" | grep -E "platform[[:space:]]+$(printf '%s' "$os" | tr '[:lower:]' '[:upper:]')$"
