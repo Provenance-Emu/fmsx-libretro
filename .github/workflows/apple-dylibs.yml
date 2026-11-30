@@ -1,0 +1,42 @@
+name: Apple libretro dylibs
+on:
+  pull_request:
+    paths:
+      - .github/workflows/apple-dylibs.yml
+      - scripts/build-apple-dylibs.sh
+  push:
+    tags: ['apple-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/build-apple-dylibs.sh dist f04ffd2abebf49febf6cc5593428ea609b4cf5d1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fmsx-libretro-dylibs
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fmsx-libretro-dylibs
+      - run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes fmsx_libretro_ios.dylib.zip fmsx_libretro_tvos.dylib.zip SOURCE_COMMIT LICENSE SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
