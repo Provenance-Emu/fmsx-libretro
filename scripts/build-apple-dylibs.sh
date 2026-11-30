@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 output="${1:-$PWD/dist}"
 mkdir -p "$output"
-output="$cp LICENSE "$output/"
 output="$(cd "$output" && pwd)"
+source_ref="${2:-HEAD}"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 git archive "$source_ref" | tar -xf - -C "$staging"
