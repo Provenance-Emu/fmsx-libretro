@@ -1,0 +1,42 @@
+name: Apple libretro dylibs
+on:
+  pull_request:
+    paths:
+      - .github/workflows/apple-dylibs.yml
+      - scripts/build-apple-dylibs.sh
+      - scripts/publish-apple-release.sh
+  push:
+    tags: ['apple-*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: scripts/build-apple-dylibs.sh dist f04ffd2abebf49febf6cc5593428ea609b4cf5d1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fmsx-libretro-dylibs
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fmsx-libretro-dylibs
+          path: dist
+      - run: scripts/publish-apple-release.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" dist fmsx_libretro_ios.dylib.zip fmsx_libretro_tvos.dylib.zip simulator-fmsx_libretro_ios.dylib.zip simulator-fmsx_libretro_tvos.dylib.zip LICENSE
+        env:
+          GH_TOKEN: ${{ github.token }}
